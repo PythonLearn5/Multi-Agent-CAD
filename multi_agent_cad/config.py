@@ -112,7 +112,7 @@ INTERVENTION_INPUT_TIMEOUT = 3600
 # *_KWARGS (set *_KWARGS = {} for providers without such a toggle). See the
 # "Use any LLM provider" section in README.md for full per-provider setup.
 
-DS_BASE_URL = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+DS_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 
 # --- Stage 1: Spec Planner -----------------------------------------------
 SPEC_PLANNER_MODEL = "qwen3.8-max"
