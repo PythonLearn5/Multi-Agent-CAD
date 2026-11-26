@@ -6,7 +6,7 @@ the numpy version conflict between aider-chat (numpy==1.26.4) and build123d
 (numpy>=2).
 
 The .venv-aider virtual environment is created by ``scripts/setup_aider_venv.ps1``
-and contains ``aider-chat==0.82.3`` with all its dependencies at their correct
+and contains ``aider-chat==0.86.2`` with all its dependencies at their correct
 pinned versions (including numpy 1.26.4).
 
 Typical usage at a call site::

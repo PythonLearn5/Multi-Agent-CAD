@@ -62,8 +62,8 @@ $python = Join-Path $venvDir "Scripts\python.exe"
 Write-Host "Upgrading pip..." -ForegroundColor Cyan
 & $python -m pip install --upgrade pip
 
-Write-Host "Installing aider-chat==0.82.3 (with all dependencies)..." -ForegroundColor Cyan
-& $python -m pip install "aider-chat==0.82.3"
+Write-Host "Installing aider-chat==0.86.2 (with all dependencies)..." -ForegroundColor Cyan
+& $python -m pip install "aider-chat==0.86.2"
 
 Write-Host ""
 Write-Host "Verifying aider import..." -ForegroundColor Cyan
