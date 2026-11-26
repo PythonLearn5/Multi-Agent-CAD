@@ -502,25 +502,16 @@ Requirements:
 Please replace the 'pass' statement in gen_step() with the full implementation.
 """
 
-    # Try Aider first
-    aider_available = False
-    try:
-        from aider.coders import Coder
-        from aider.io import InputOutput
-        from aider.models import Model
-        _ = Model(_nodes._AIDER_MODEL_NAME)
-        aider_available = True
-    except Exception as exc:
-        print(f"[GENERATE] Aider not available: {exc}")
+    # Try Aider first (via isolated .venv-aider subprocess)
+    from multi_agent_cad._aider_subprocess import is_aider_venv_available, run_aider as _run_aider
+
+    aider_available = is_aider_venv_available()
+    if not aider_available:
+        print("[GENERATE] Aider venv not available — using direct API")
 
     if aider_available:
         api_key = os.environ.get("DASHSCOPE_API_KEY", "") or _nodes._HARDCODED_API_KEY
         if api_key:
-            if _nodes._API_BASE_ENV_VAR:
-                os.environ[_nodes._API_BASE_ENV_VAR] = _nodes._DS_BASE_URL
-            if _nodes._API_KEY_ENV_VAR:
-                os.environ[_nodes._API_KEY_ENV_VAR] = api_key
-
             print(f"\n[GENERATE] Launching Aider to generate initial solution...")
             print(f"[GENERATE] Script: {script_path_obj.name}")
             print(f"[GENERATE] User request: {user_request[:100]}...")
@@ -528,45 +519,37 @@ Please replace the 'pass' statement in gen_step() with the full implementation.
             try:
                 original_code = script_path_obj.read_text(encoding="utf-8")
 
-                model = Model(_nodes._AIDER_MODEL_NAME)
-                model.extra_params = {
-            "max_tokens": _nodes._AIDER_MAX_TOKENS,  # avoid truncation
-            # litellm-level request timeout (s): full-script generation
-            # runs 30k-65k output tokens; 120s truncated these mid-file.
-            "timeout": _nodes._CFG_LLM_CODEGEN_API_TIMEOUT,
-            **_nodes._REPAIR_KWARGS,
-        }
-                io = InputOutput(
-                    yes=True,
-                    pretty=False,
-                    dry_run=False,
+                success = _run_aider(
+                    script_path=str(script_path),
+                    prompt=generation_prompt,
+                    model_name=_nodes._AIDER_MODEL_NAME,
+                    ref_file=_nodes._BUILD123D_REF,
+                    max_tokens=_nodes._AIDER_MAX_TOKENS,
+                    timeout=_nodes._CFG_LLM_CODEGEN_API_TIMEOUT,
+                    enable_thinking=True,
+                    api_key=api_key,
+                    api_base=_nodes._DS_BASE_URL,
+                    api_key_env_var=_nodes._API_KEY_ENV_VAR,
+                    api_base_env_var=_nodes._API_BASE_ENV_VAR,
                 )
-                coder = Coder.create(
-                    main_model=model,
-                    io=io,
-                    detect_urls=False,
-                    fnames=[script_path],
-                    read_only_fnames=[_nodes._BUILD123D_REF],
-                    auto_commits=False,
-                    add_gitignore_files=True,
-                )
-                coder.run(generation_prompt)
-                _nodes._join_aider_summarizer(coder)
 
-                # Verify the file was modified
-                try:
-                    generated_code = script_path_obj.read_text(encoding="utf-8")
-                except OSError:
-                    print("[GENERATE] Cannot read file after Aider run.")
-                    return False
+                if success:
+                    # Verify the file was modified
+                    try:
+                        generated_code = script_path_obj.read_text(encoding="utf-8")
+                    except OSError:
+                        print("[GENERATE] Cannot read file after Aider run.")
+                        return False
 
-                if generated_code.strip() == original_code.strip():
-                    print("[GENERATE] WARNING: Aider made NO changes.")
-                    print("[GENERATE] Falling back to direct API generation...")
+                    if generated_code.strip() == original_code.strip():
+                        print("[GENERATE] WARNING: Aider made NO changes.")
+                        print("[GENERATE] Falling back to direct API generation...")
+                    else:
+                        delta = len(generated_code) - len(original_code)
+                        print(f"[GENERATE] Aider completed: code generated (delta: {delta:+d} chars)")
+                        return True
                 else:
-                    delta = len(generated_code) - len(original_code)
-                    print(f"[GENERATE] Aider completed: code generated (delta: {delta:+d} chars)")
-                    return True
+                    print("[GENERATE] Aider subprocess failed — falling back to direct API")
 
             except Exception as exc:
                 print(f"[GENERATE] Aider exception: {exc}")
@@ -686,17 +669,12 @@ def _run_repair_on_script(
     """
     script_path_obj = Path(script_path)
 
-    # ── Path A: Aider (primary) ──────────────────────────────────────────
-    aider_available = False
-    try:
-        from aider.coders import Coder  # noqa: F811
-        from aider.io import InputOutput
-        from aider.models import Model
-        # Verify Aider actually initializes (model registry, etc.)
-        _ = Model(_nodes._AIDER_MODEL_NAME)
-        aider_available = True
-    except Exception as exc:
-        print(f"[REPAIR] Aider not available: {exc}")
+    # ── Path A: Aider (primary, via isolated .venv-aider subprocess) ────
+    from multi_agent_cad._aider_subprocess import is_aider_venv_available, run_aider as _run_aider
+
+    aider_available = is_aider_venv_available()
+    if not aider_available:
+        print("[REPAIR] Aider venv not available.")
         print("[REPAIR] Falling back to direct DashScope API repair.")
 
     if aider_available:
@@ -704,11 +682,6 @@ def _run_repair_on_script(
         if not api_key:
             print("[REPAIR] No DashScope API key — cannot run Aider.")
         else:
-            if _nodes._API_BASE_ENV_VAR:
-                os.environ[_nodes._API_BASE_ENV_VAR] = _nodes._DS_BASE_URL
-            if _nodes._API_KEY_ENV_VAR:
-                os.environ[_nodes._API_KEY_ENV_VAR] = api_key
-
             repair_prompt = _nodes._build_autonomous_repair_prompt(
                 user_request=user_request,
                 error_details=error_details,
@@ -727,55 +700,48 @@ def _run_repair_on_script(
                 except OSError:
                     original_code = ""
 
-                model = Model(_nodes._AIDER_MODEL_NAME)
-                model.extra_params = {
-            "max_tokens": _nodes._AIDER_MAX_TOKENS,  # avoid truncation
-            # litellm-level request timeout (s): full-script generation
-            # runs 30k-65k output tokens; 120s truncated these mid-file.
-            "timeout": _nodes._CFG_LLM_CODEGEN_API_TIMEOUT,
-            **_nodes._REPAIR_KWARGS,
-        }
-                io = InputOutput(
-                    yes=True,       # auto-confirm all prompts
-                    pretty=False,   # no colored / interactive output
-                    dry_run=False,  # actually edit files
+                success = _run_aider(
+                    script_path=str(script_path),
+                    prompt=repair_prompt,
+                    model_name=_nodes._AIDER_MODEL_NAME,
+                    ref_file=_nodes._BUILD123D_REF,
+                    max_tokens=_nodes._AIDER_MAX_TOKENS,
+                    timeout=_nodes._CFG_LLM_CODEGEN_API_TIMEOUT,
+                    enable_thinking=True,
+                    api_key=api_key,
+                    api_base=_nodes._DS_BASE_URL,
+                    api_key_env_var=_nodes._API_KEY_ENV_VAR,
+                    api_base_env_var=_nodes._API_BASE_ENV_VAR,
                 )
-                coder = Coder.create(
-                    main_model=model,
-                    io=io,
-                    detect_urls=False,
-                    fnames=[script_path],
-                    read_only_fnames=[_nodes._BUILD123D_REF],
-                    auto_commits=False,
-                    add_gitignore_files=True,
-                )
-                coder.run(repair_prompt)
-                _nodes._join_aider_summarizer(coder)
 
-                # Verify the file still has valid content
-                try:
-                    fixed_code = script_path_obj.read_text(encoding="utf-8")
-                except OSError as exc:
-                    print("[AIDER REPAIR] Cannot read file after Aider run.")
-                    return False, f"Cannot read file after Aider run: {exc}"
+                if success:
+                    # Verify the file still has valid content
+                    try:
+                        fixed_code = script_path_obj.read_text(encoding="utf-8")
+                    except OSError as exc:
+                        print("[AIDER REPAIR] Cannot read file after Aider run.")
+                        return False, f"Cannot read file after Aider run: {exc}"
 
-                if len(fixed_code.strip()) < 50:
-                    print("[AIDER REPAIR] WARNING: file is nearly empty after Aider edit.")
-                    return False, "File nearly empty after Aider edit"
+                    if len(fixed_code.strip()) < 50:
+                        print("[AIDER REPAIR] WARNING: file is nearly empty after Aider edit.")
+                        return False, "File nearly empty after Aider edit"
 
-                # Detect whether Aider actually changed the code
-                if fixed_code.strip() == original_code.strip():
-                    print("[AIDER REPAIR] WARNING: Aider made NO changes to the code.")
-                    print("[AIDER REPAIR] This is usually a timeout, context-limit, or model rejection - NOT an API key issue.")
-                    print("[AIDER REPAIR] Falling back to direct API repair ...")
-                    _aider_no_change_reason = (
-                        "Aider made no changes (timeout, context limit, or model rejected)"
-                    )
-                    # Fall through to Path B
+                    # Detect whether Aider actually changed the code
+                    if fixed_code.strip() == original_code.strip():
+                        print("[AIDER REPAIR] WARNING: Aider made NO changes to the code.")
+                        print("[AIDER REPAIR] This is usually a timeout, context-limit, or model rejection - NOT an API key issue.")
+                        print("[AIDER REPAIR] Falling back to direct API repair ...")
+                        _aider_no_change_reason = (
+                            "Aider made no changes (timeout, context limit, or model rejected)"
+                        )
+                        # Fall through to Path B
+                    else:
+                        delta = len(fixed_code) - len(original_code)
+                        print(f"[AIDER REPAIR] Aider completed: code changed (delta: {delta:+d} chars)")
+                        return True, None
                 else:
-                    delta = len(fixed_code) - len(original_code)
-                    print(f"[AIDER REPAIR] Aider completed: code changed (delta: {delta:+d} chars)")
-                    return True, None
+                    print("[AIDER REPAIR] Aider subprocess failed — falling back to direct API repair ...")
+                    _aider_no_change_reason = "Aider subprocess failed"
 
             except Exception as exc:
                 print(f"[AIDER REPAIR] Aider exception: {exc}")

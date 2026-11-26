@@ -13,6 +13,12 @@ time. Changes take effect on the next run.
 """
 
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Auto-load .env from project root (git-ignored, contains DASHSCOPE_API_KEY etc.)
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 # ============================================================================
 # API Key & Provider
@@ -21,10 +27,9 @@ import os
 # DashScope (Alibaba Cloud Bailian) API key for accessing qwen3.8-max.
 #
 # Priority (checked at runtime by ``_llm_client()`` in nodes.py):
-#   1. Environment variable ``DASHSCOPE_API_KEY``  (recommended -- especially
-#      for shared / version-controlled environments). Set it in your shell
-#      profile or a git-ignored ``.env`` file you source yourself; NEVER
-#      paste a real key into this tracked file.
+#   1. Environment variable ``DASHSCOPE_API_KEY`` — set in shell profile or
+#      a git-ignored ``.env`` file in the project root (auto-loaded by
+#      ``load_dotenv()`` above). NEVER paste a real key into this tracked file.
 #   2. ``DS_API_KEY`` below  (local-development fallback; keep EMPTY).
 
 DS_API_KEY = ""
@@ -169,6 +174,13 @@ CODER_KWARGS = {"extra_body": {"enable_thinking": True}}
 #   Gemini:        "gemini/gemini-3.6-flash"
 AIDER_MODEL = "openai/qwen3.8-max"
 AIDER_MAX_TOKENS = 65536
+
+# Path to the isolated aider virtual environment (.venv-aider).
+# Override with MAC_AIDER_VENV env var; default is <project_root>/.venv-aider.
+# Created by scripts/setup_aider_venv.ps1 — see README for details.
+AIDER_VENV = os.environ.get("MAC_AIDER_VENV") or str(
+    Path(__file__).resolve().parent.parent / ".venv-aider"
+)
 
 # Fallback: direct DashScope API (used when Aider is unavailable, or for
 # initial generation in the Aider-First workflow).

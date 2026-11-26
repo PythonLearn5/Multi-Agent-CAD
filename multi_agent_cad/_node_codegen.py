@@ -2208,55 +2208,39 @@ Use `_safe_cut(body, tool, label)`. Z-axis holes: `Align.MIN` (see `build123d_re
 Fillets/chamfers MUST come after ALL boolean operations (union, cut).
 """
 
-    # Use Aider to fill in the placeholders
-    try:
-        from aider.coders import Coder
-        from aider.models import Model
-        from aider.io import InputOutput
+    # Use Aider (via isolated .venv-aider subprocess) to fill in the placeholders
+    from multi_agent_cad._aider_subprocess import is_aider_venv_available, run_aider as _run_aider
 
-        # Configure Aider with DashScope API (same as other modules)
+    try:
         api_key = os.environ.get("DASHSCOPE_API_KEY", "") or _nodes._HARDCODED_API_KEY
         if not api_key:
             print("[HYBRID CODER] No DASHSCOPE_API_KEY available")
             return False
 
-        if _nodes._API_BASE_ENV_VAR:
-            os.environ[_nodes._API_BASE_ENV_VAR] = _nodes._DS_BASE_URL
-        if _nodes._API_KEY_ENV_VAR:
-            os.environ[_nodes._API_KEY_ENV_VAR] = api_key
+        if not is_aider_venv_available():
+            print("[HYBRID CODER] Aider venv not available")
+            return False
 
-        model = Model(_nodes._AIDER_MODEL_NAME)
-        model.extra_params = {
-            "max_tokens": _nodes._AIDER_MAX_TOKENS,  # avoid truncation
-            # litellm-level request timeout (s): see LLM_CODEGEN_API_TIMEOUT.
-            "timeout": _nodes._CFG_LLM_CODEGEN_API_TIMEOUT,
-            **_nodes._REPAIR_KWARGS,
-        }
-        io = InputOutput(
-            yes=True,
-            pretty=False,
-            dry_run=False,
+        success = _run_aider(
+            script_path=str(script_path),
+            prompt=prompt,
+            model_name=_nodes._AIDER_MODEL_NAME,
+            ref_file=_nodes._BUILD123D_REF,
+            max_tokens=_nodes._AIDER_MAX_TOKENS,
+            timeout=_nodes._CFG_LLM_CODEGEN_API_TIMEOUT,
+            enable_thinking=True,
+            api_key=api_key,
+            api_base=_nodes._DS_BASE_URL,
+            api_key_env_var=_nodes._API_KEY_ENV_VAR,
+            api_base_env_var=_nodes._API_BASE_ENV_VAR,
         )
 
-        coder = Coder.create(
-            main_model=model,
-            io=io,
-            # Prompt URLs are CAD context, not permission to scrape pages or
-            # trigger Aider's automatic Playwright/package installation.
-            detect_urls=False,
-            fnames=[str(script_path)],
-            read_only_fnames=[_nodes._BUILD123D_REF],
-            auto_commits=False,
-            # Assembly jobs are intentionally gitignored runtime artifacts.
-            # These paths are explicitly supplied by the workflow and must
-            # remain editable even though their parent directory is ignored.
-            add_gitignore_files=True,
-        )
-
-        coder.run(prompt)
-        _nodes._join_aider_summarizer(coder)
-        print(f"[HYBRID CODER] Aider successfully filled {len(matches)} placeholders")
-        return True
+        if success:
+            print(f"[HYBRID CODER] Aider successfully filled {len(matches)} placeholders")
+            return True
+        else:
+            print("[HYBRID CODER] Aider subprocess failed to fill placeholders")
+            return False
 
     except Exception as e:
         print(f"[HYBRID CODER] Aider failed to fill placeholders: {e}")

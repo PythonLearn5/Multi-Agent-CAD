@@ -9,18 +9,22 @@
 # This file is a reference list of dependencies — do NOT run
 # `pip install -r requirements.txt` directly. `aider-chat` pins
 # `numpy==1.26.4` while `build123d>=0.8` requires `numpy>=2,<3`, which
-# makes pure pip fail with ResolutionImpossible. See README §2 for the
-# conda path (recommended) or the verified pip workaround.
-# On Windows, prefer conda — native wheels are unreliable.
+# makes pure pip fail with ResolutionImpossible. Aider is therefore
+# installed in a separate isolated venv — see README and
+# scripts/setup_aider_venv.ps1.
 
 # ── Core scientific / math ─────────────────────────────────────────────
 numpy>=1.24,<2.3
-scipy>=1.10
-scikit-learn>=1.3
+scipy>=1.10,<2
+scikit-learn>=1.3,<2
 
 # ── Mesh analysis ─────────────────────────────────────────────────────
-trimesh>=4.0
-rtree>=1.1
+trimesh>=4.0,<6
+rtree>=1.1,<2
+
+# ── Visualization / image ─────────────────────────────────────────────
+matplotlib>=3.8,<4         # render_views.py — isometric STL previews for Judge
+Pillow>=10.0,<14           # image_preprocess.py — user reference image encoding
 
 # ── CAD kernel ────────────────────────────────────────────────────────
 build123d>=0.8,<0.13    # keep OCP 7.x; cadpy is not yet compatible with OCP 8
@@ -30,14 +34,18 @@ langgraph>=0.2,<0.3
 langgraph-checkpoint>=2.0,<3.0
 
 # ── Data contracts ─────────────────────────────────────────────────────
-pydantic>=2.5
+pydantic>=2.5,<3
+
+# ── Config loading ────────────────────────────────────────────────────
+python-dotenv>=1.0,<2    # auto-load .env file (DASHSCOPE_API_KEY etc.)
 
 # ── LLM clients ────────────────────────────────────────────────────────
-openai>=1.20.0           # DashScope (Qwen) OpenAI-compatible endpoint
-anthropic>=0.30          # optional fallback provider
+openai>=1.20.0,<2          # DashScope (Qwen) OpenAI-compatible endpoint
+anthropic>=0.30,<1          # optional fallback provider
 
 # ── Autonomous code repair engine ──────────────────────────────────────
-aider-chat>=0.50
+# aider-chat runs in an isolated .venv-aider (numpy 1.x), NOT in this env.
+# See scripts/setup_aider_venv.ps1 and README for setup instructions.
 
 # ── Dev / debug (optional) ────────────────────────────────────────────
 ipython>=8.15

@@ -167,13 +167,15 @@ git clone https://github.com/Pan-Chera/Multi-Agent-CAD.git
 cd Multi-Agent-CAD
 conda env create -f environment.yml
 conda activate multi_agent_cad
-pip install --no-deps "aider-chat==0.82.3"
+.\scripts\setup_aider_venv.ps1   # creates isolated .venv-aider
 export DASHSCOPE_API_KEY="your-key"
 ```
 
-The final `pip install` is needed because `aider-chat` pins NumPy 1.x, which
-conflicts with build123d's NumPy 2.x requirement. It is therefore omitted from
-`environment.yml`; `--no-deps` avoids replacing the working NumPy version.
+Aider runs in a **separate virtual environment** (`.venv-aider`) to avoid the
+numpy version conflict between `aider-chat` (numpy 1.26.4) and `build123d`
+(numpy 2.x). The setup script creates the venv and installs aider with all its
+dependencies normally (no `--no-deps` hack). The pipeline calls aider via
+subprocess — see `multi_agent_cad/_aider_subprocess.py`.
 
 The default configuration targets an OpenAI-compatible DashScope endpoint.
 Other providers are covered in the

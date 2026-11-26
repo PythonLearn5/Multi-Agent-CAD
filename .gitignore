@@ -38,6 +38,7 @@ dist/
 # ── Virtual environments ───────────────────────────────────────────────────
 .venv/
 .venv_311/
+.venv-aider/
 venv/
 env/
 

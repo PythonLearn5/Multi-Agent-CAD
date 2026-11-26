@@ -1955,7 +1955,7 @@ def analyze_stl(file_path, skip_print_orientation=False, iteration=0):
     # 如果有特征测量数据，添加到结果中
     if feature_measurements:
         result["feature_measurements"] = feature_measurements
-        print(f"[INFO] 已加载 {len(feature_measurements)} 个特征测量数据（白盒插桩法）")
+        print(f"[INFO] 已加载 {len(feature_measurements)} 个特征测量数据（白盒插桩法）", file=sys.stderr)
 
     return result
 
