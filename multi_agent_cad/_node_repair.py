@@ -799,7 +799,8 @@ def _run_direct_repair_fallback(
         print("[FALLBACK REPAIR] Script is empty.")
         return False, "Script is empty"
 
-    errors_text = "\n".join(f"  [{i+1}] {e}" for i, e in enumerate(error_details))
+    streamlined_errors = _streamline_error_details(error_details)
+    errors_text = "\n".join(f"  [{i+1}] {e}" for i, e in enumerate(streamlined_errors))
 
     # Special features section — non-trivial geometric constraints from CADBrief
     if special_features:

@@ -1812,9 +1812,9 @@ def node_autonomous_skill_loop(state: GraphState) -> dict:
                 last_qa_report.error_type = ErrorType.DIMENSION
                 last_qa_report.all_passed = False
                 last_qa_report.error_details = geometry_errors + (last_qa_report.error_details or [])
-                print(f"\n[GEOMETRY GATE] ❌ {len(geometry_errors)} geometry validation error(s):")
+                print(f"\n[GEOMETRY GATE] FAIL {len(geometry_errors)} geometry validation error(s):")
                 for err in geometry_errors[:3]:
-                    print(f"  • {err[:120]}")
+                    print(f"  - {err[:120]}")
 
         # --------------------------------------------------------------
         # Phase 1.8: Check runtime diagnostics (missed cuts / chamfer / fillet failures)
@@ -2191,7 +2191,7 @@ def node_autonomous_skill_loop(state: GraphState) -> dict:
 
         print(f"\n[AUTONOMOUS REPAIR] {len(error_details)} error(s) to fix:")
         for e in error_details[:5]:
-            print(f"  • {e[:120]}")
+            print(f"  - {e[:120]}")
 
         # --------------------------------------------------------------
         # Phase 4+5: Aider repair → Execute → (inner loop on failure)

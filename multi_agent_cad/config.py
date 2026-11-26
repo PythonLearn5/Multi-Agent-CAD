@@ -13,12 +13,20 @@ time. Changes take effect on the next run.
 """
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 # Auto-load .env from project root (git-ignored, contains DASHSCOPE_API_KEY etc.)
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+# Force UTF-8 for stdout/stderr — Windows Chinese locale defaults to GBK (cp936),
+# which crashes on Unicode chars like •, ✓, ✗ used in pipeline status output.
+if sys.platform == "win32":
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
 
 # ============================================================================
 # API Key & Provider
@@ -51,7 +59,7 @@ API_BASE_ENV_VAR = "OPENAI_API_BASE"
 
 # Max repair attempts for the autonomous skill loop (Phase 4).
 # Initial geometry and every repaired geometry receive QA, including the final repair.
-MAX_RETRIES = 2
+MAX_RETRIES = 3
 
 # Inner exec retries within each outer retry.  When Aider edits the code
 # but re-execution crashes, we immediately re-invoke Aider with the

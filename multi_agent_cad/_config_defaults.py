@@ -38,12 +38,20 @@ time. Changes take effect on the next run.
 """
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 # Auto-load .env from project root (git-ignored, contains DASHSCOPE_API_KEY etc.)
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+# Force UTF-8 for stdout/stderr — Windows Chinese locale defaults to GBK (cp936),
+# which crashes on Unicode chars like •, ✓, ✗ used in pipeline status output.
+if sys.platform == "win32":
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
 
 # ============================================================================
 # API Key & Provider
