@@ -18,7 +18,9 @@ Exit code 0 = success, 1 = failure.
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
+from pathlib import Path
 
 
 def main() -> int:
@@ -31,8 +33,9 @@ def main() -> int:
     parser.add_argument("--enable-thinking", action="store_true")
     args = parser.parse_args()
 
-    # Read prompt from stdin
-    prompt = sys.stdin.read()
+    # Read prompt from stdin as UTF-8 (parent process writes UTF-8, but Windows
+    # defaults to cp936/GBK which corrupts Chinese characters into \udcXX surrogates)
+    prompt = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     if not prompt.strip():
         print("[AIDER RUNNER] Empty prompt on stdin", file=sys.stderr)
         return 1
@@ -62,6 +65,25 @@ def main() -> int:
 
     io = InputOutput(yes=True, pretty=False, dry_run=False)
 
+    # Create a temp git repo in the script's directory to isolate from parent project.
+    # Without this, Aider detects the parent repo and RepoMap scans unrelated project files.
+    script_path = Path(args.script).resolve()
+    script_dir = script_path.parent
+    git_dir = script_dir / ".git"
+    if not git_dir.exists():
+        result = subprocess.run(
+            ["git", "init"], cwd=str(script_dir),
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0:
+            # Minimal .gitignore: exclude large CAD artifacts, keep .py files trackable
+            gitignore = script_dir / ".gitignore"
+            if not gitignore.exists():
+                gitignore.write_text("*.step\n*.stp\n*.stl\n*.3mf\n__pycache__/\n", encoding="utf-8")
+            print(f"[AIDER RUNNER] Temp git repo created at {script_dir}", file=sys.stderr)
+        else:
+            print(f"[AIDER RUNNER] git init failed: {result.stderr.strip()}", file=sys.stderr)
+
     coder = Coder.create(
         main_model=model,
         io=io,
@@ -70,9 +92,39 @@ def main() -> int:
         read_only_fnames=[args.ref_file],
         auto_commits=False,
         add_gitignore_files=True,
+        map_tokens=2048,
     )
 
-    coder.run(prompt)
+    # Log context diagnostics for debugging
+    print(f"[AIDER RUNNER] edit_format={coder.edit_format}", file=sys.stderr)
+    print(f"[AIDER RUNNER] repo={'GitRepo' if coder.repo else 'None'} "
+          f"repo_map={'RepoMap' if coder.repo_map else 'None'}", file=sys.stderr)
+    print(f"[AIDER RUNNER] max_tokens={args.max_tokens} timeout={args.timeout}s "
+          f"thinking={args.enable_thinking}", file=sys.stderr)
+
+    # Run Aider with detailed diagnostics
+    try:
+        result = coder.run(prompt)
+        print(f"[AIDER RUNNER] coder.run() returned: {result!r}", file=sys.stderr)
+    except Exception as exc:
+        print(f"[AIDER RUNNER] coder.run() EXCEPTION: {type(exc).__name__}: {exc}", file=sys.stderr)
+        import traceback
+        traceback.print_exc(file=sys.stderr)
+        return 1
+
+    # Log last assistant message for debugging "no changes" issues
+    try:
+        msgs = getattr(coder, "cur_messages", None) or []
+        if msgs:
+            last = msgs[-1] if isinstance(msgs, list) else msgs
+            content = last.get("content", "") if isinstance(last, dict) else str(last)
+            preview = content[:500] if content else "(empty)"
+            print(f"[AIDER RUNNER] last_msg_preview: {preview!r}", file=sys.stderr)
+            print(f"[AIDER RUNNER] last_msg_len: {len(content)} chars", file=sys.stderr)
+        else:
+            print(f"[AIDER RUNNER] cur_messages is empty", file=sys.stderr)
+    except Exception as exc:
+        print(f"[AIDER RUNNER] diag error: {exc}", file=sys.stderr)
 
     # Join summarizer thread for clean exit
     try:

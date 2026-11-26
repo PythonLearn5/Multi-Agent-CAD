@@ -181,7 +181,7 @@ CODER_KWARGS = {"extra_body": {"enable_thinking": True}}
 #   DeepSeek:      "deepseek/deepseek-v4-pro"
 #   Gemini:        "gemini/gemini-3.6-flash"
 AIDER_MODEL = "openai/qwen3.8-max"
-AIDER_MAX_TOKENS = 65536
+AIDER_MAX_TOKENS = 131072
 
 # Path to the isolated aider virtual environment (.venv-aider).
 # Override with MAC_AIDER_VENV env var; default is <project_root>/.venv-aider.
