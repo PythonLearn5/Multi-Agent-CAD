@@ -62,6 +62,10 @@ print_temp_output_*.stl
 temp_measurements_*.json
 temp_missed_*.json
 
+# Unified output directory (all generated artifacts: temp_*.py, temp_*.step,
+# temp_*.stl, pipeline_cache/, temp_judge_views_*/, etc.)
+output/
+
 # Cached pipeline state (user-specific; don't commit cached cad_brief / architect_plan).
 # Use `git add -f pipeline_cache/<file>.json` to share a specific cache snapshot.
 pipeline_cache/

@@ -46,9 +46,19 @@ except ImportError as exc:  # pragma: no cover
     raise
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
-# Repo root, so the web_runner subprocess (whose cwd is a per-job tempdir)
+# Repo root, so the web_runner subprocess (whose cwd is a per-job output dir)
 # can still `import multi_agent_cad` without a pip-installed package.
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+# Output base directory: all job artifacts go under {repo_root}/output/jobs/
+try:
+    from multi_agent_cad.config import OUTPUT_DIR as _CFG_OUTPUT_DIR
+    _output_base = Path(_CFG_OUTPUT_DIR)
+    if not _output_base.is_absolute():
+        _output_base = _REPO_ROOT / _output_base
+    _JOBS_OUTPUT_DIR = _output_base / "jobs"
+except ImportError:
+    _JOBS_OUTPUT_DIR = _REPO_ROOT / "output" / "jobs"
 
 # In-memory job registry (single-user, process-lifetime). A dict is fine
 # because only one user is expected and jobs rarely exceed a handful.
@@ -61,24 +71,25 @@ _CLEANUP_INTERVAL_SECONDS = 30 * 60
 
 
 async def _cleanup_old_jobs() -> None:
-    """Delete finished-job tempdirs older than 6h, plus orphaned macjob_* dirs.
+    """Delete finished-job output dirs older than 6h, plus orphaned job dirs
+    from previous server runs.
 
     Two sources:
       1. Known jobs in _JOBS whose subprocess has exited and whose
          ``started_at`` (wall-clock) is older than the threshold.
-      2. Orphaned ``macjob_*`` dirs in the system tempdir that aren't in
-         _JOBS (left over from previous server runs / crashes). Protected
-         from the create-race by the mtime check — a fresh tempdir's mtime
+      2. Orphaned dirs under _JOBS_OUTPUT_DIR that aren't in _JOBS
+         (left over from previous server runs / crashes). Protected
+         from the create-race by the mtime check — a fresh dir's mtime
          is ~now, well above the threshold.
     """
     now = time.time()
     threshold = now - _CLEANUP_AFTER_SECONDS
-    known_tempdirs: set[str] = set()
+    known_dirs: set[str] = set()
     finished: list[str] = []
 
     for job_id, job in list(_JOBS.items()):
         td = str(job.get("tempdir") or "")
-        known_tempdirs.add(td)
+        known_dirs.add(td)
         started = job.get("started_at", now)
         proc = job.get("proc")
         proc_done = proc is not None and proc.returncode is not None
@@ -88,17 +99,18 @@ async def _cleanup_old_jobs() -> None:
     for jid in finished:
         _JOBS.pop(jid, None)
 
-    temp_root = tempfile.gettempdir()
+    # Sweep orphaned job directories under the project output dir
     n_orphans = 0
-    for p in Path(temp_root).glob("macjob_*"):
-        if str(p) in known_tempdirs:
-            continue
-        try:
-            if p.stat().st_mtime < threshold:
-                shutil.rmtree(p, ignore_errors=True)
-                n_orphans += 1
-        except OSError:
-            continue
+    if _JOBS_OUTPUT_DIR.is_dir():
+        for p in _JOBS_OUTPUT_DIR.iterdir():
+            if str(p) in known_dirs:
+                continue
+            try:
+                if p.stat().st_mtime < threshold:
+                    shutil.rmtree(p, ignore_errors=True)
+                    n_orphans += 1
+            except OSError:
+                continue
     if finished or n_orphans:
         print(f"[web] cleanup: removed {len(finished)} finished job(s), "
               f"{n_orphans} orphan(s)", file=sys.stderr)
@@ -479,7 +491,9 @@ async def run(req: Request) -> dict:
     safe_dest_path: Path | None = _validate_dest_path(dest_path) if dest_path else None
 
     job_id = uuid.uuid4().hex[:12]
-    tempdir = Path(tempfile.mkdtemp(prefix=f"macjob_{job_id}_"))
+    _JOBS_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    tempdir = _JOBS_OUTPUT_DIR / job_id
+    tempdir.mkdir(parents=True, exist_ok=True)
     if source is not None:
         copied_source = tempdir / "temp_design_source.py"
         shutil.copy2(source, copied_source)
@@ -934,7 +948,8 @@ def main() -> None:
     display_host = "127.0.0.1" if host == "0.0.0.0" else host
     print(f"\n  MAC Web UI — http://{display_host}:{port}")
     print("  Local single-user mode. Generated .py runs with this user's privileges.")
-    print(f"  Auto-cleanup: job tempdirs removed {_CLEANUP_AFTER_SECONDS // 3600}h after completion.\n")
+    print(f"  Output directory: {_JOBS_OUTPUT_DIR.parent}")
+    print(f"  Auto-cleanup: job dirs removed {_CLEANUP_AFTER_SECONDS // 3600}h after completion.\n")
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 

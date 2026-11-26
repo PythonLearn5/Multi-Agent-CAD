@@ -46,7 +46,7 @@ API_BASE_ENV_VAR = "OPENAI_API_BASE"
 
 # Max repair attempts for the autonomous skill loop (Phase 4).
 # Initial geometry and every repaired geometry receive QA, including the final repair.
-MAX_RETRIES = 3
+MAX_RETRIES = 2
 
 # Inner exec retries within each outer retry.  When Aider edits the code
 # but re-execution crashes, we immediately re-invoke Aider with the
@@ -118,7 +118,7 @@ DS_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 SPEC_PLANNER_MODEL = "qwen3.8-max"
 SPEC_PLANNER_TEMPERATURE = 0.0
 SPEC_PLANNER_MAX_TOKENS = 32768
-SPEC_PLANNER_KWARGS = {"extra_body": {"enable_thinking": False}}
+SPEC_PLANNER_KWARGS = {"extra_body": {"enable_thinking": True}}
 
 # --- Stage 0: User-provided reference images (shared by Spec Planner + Judge) ---
 # When user drops image files into user_input_images/ (PNG/JPG/JPEG/WebP),
@@ -157,7 +157,7 @@ ARCHITECT_KWARGS = {"extra_body": {"enable_thinking": False}}
 CODER_MODEL = "qwen3.8-max"
 CODER_TEMPERATURE = 0.0
 CODER_MAX_TOKENS = 32768
-CODER_KWARGS = {"extra_body": {"enable_thinking": False}}
+CODER_KWARGS = {"extra_body": {"enable_thinking": True}}
 
 # --- Stage 4: Autonomous Skill Loop ------------------------------------
 # Primary: Aider (uses Aider's own Model() class with provider-prefixed name).
@@ -175,7 +175,7 @@ AIDER_MAX_TOKENS = 65536
 REPAIR_MODEL = "qwen3.8-max"
 REPAIR_TEMPERATURE = 0.3   # slightly creative -- multiple valid fix paths
 REPAIR_MAX_TOKENS = 32768
-REPAIR_KWARGS = {"extra_body": {"enable_thinking": False}}
+REPAIR_KWARGS = {"extra_body": {"enable_thinking": True}}
 
 # --- Stage 5: QA Judge (Phase 2.5 in autonomous_skill_loop) ----------------
 # The Judge evaluates whether a QA report's failures warrant code repair, or
@@ -193,7 +193,7 @@ JUDGE_MIN_RETRY = 1                 # only invoke Judge after this many outer re
 JUDGE_MODEL = "qwen3.8-max"
 JUDGE_TEMPERATURE = 0.0             # deterministic — judgment should be reproducible
 JUDGE_MAX_TOKENS = 4096             # decision is short; ample headroom
-JUDGE_KWARGS = {"extra_body": {"enable_thinking": False}}
+JUDGE_KWARGS = {"extra_body": {"enable_thinking": True}}
 
 # --- Stage 5b: QA Judge visual rendering (multimodal input) ---------------
 # When multimodal is enabled, Judge renders N isometric PNG views from the
@@ -249,3 +249,22 @@ USER_REQUEST = "Create a 50x50x6 mm base plate with a 20 mm central hole."
 #   python -m multi_agent_cad.graph          -> "original"
 #   python -m multi_agent_cad.graph_aider    -> "aider"
 WORKFLOW_ID = "original"
+
+# ============================================================================
+# Output Directory
+# ============================================================================
+#
+# All generated artifacts (temp_*.py, temp_*.step, temp_*.stl, temp_*.json,
+# pipeline_cache/, temp_judge_views_*/) are written here.
+#
+# CLI mode (python -m multi_agent_cad.graph):
+#   The process chdir's into {OUTPUT_DIR} before running, so all relative
+#   paths resolve there. user_input_images/ at the project root is still
+#   found via image_preprocess.py's repo-root fallback.
+#
+# Web UI mode (python -m multi_agent_cad.web):
+#   Per-job subdirectories created under {OUTPUT_DIR}/jobs/{job_id}/.
+#   Cleaned up 6h after job completion (same as before, just relocated).
+#
+# Relative paths are resolved against the project root.
+OUTPUT_DIR = "output"

@@ -26,6 +26,7 @@ Usage::
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Literal
@@ -44,6 +45,7 @@ from multi_agent_cad.token_tracker import tracker as _token_tracker
 
 from multi_agent_cad.schemas import ErrorType, GraphState
 from multi_agent_cad.config import USER_REQUEST as _USER_REQUEST
+from multi_agent_cad.config import OUTPUT_DIR as _OUTPUT_DIR
 from multi_agent_cad.nodes import (
     node_spec_planner,
     node_geometric_architect,
@@ -391,6 +393,14 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+    # -- Switch to output directory so all artifacts land in one place -------
+    _output_path = Path(_OUTPUT_DIR)
+    if not _output_path.is_absolute():
+        _output_path = _PROJECT_ROOT / _output_path
+    _output_path.mkdir(parents=True, exist_ok=True)
+    os.chdir(_output_path)
+    print(f"  Output directory: {_output_path}")
 
     # ------------------------------------------------------------------
     # Build the graph

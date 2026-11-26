@@ -56,6 +56,10 @@ if (-not $env:DASHSCOPE_API_KEY) {
     Write-Host "       Register at: https://bailian.console.aliyun.com/" -ForegroundColor DarkGray
 }
 
+# Force UTF-8 for all Python subprocesses (prevents GBK crash on Chinese Windows)
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
+
 # --- 3. Check web deps ---
 Write-Host "[3/4] Checking web deps (fastapi, uvicorn)" -ForegroundColor Yellow
 $prevEAP = $ErrorActionPreference
